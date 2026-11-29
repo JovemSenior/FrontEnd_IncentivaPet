@@ -18,13 +18,59 @@ Não precisa criar nada: o banco `incentivapet` é criado sozinho na primeira su
 > Com `EMAIL_HABILITADO=false` (padrão) nenhum e-mail é enviado: o **código de 6 dígitos** de confirmação e o **link de recuperar senha** aparecem no **console do IntelliJ**, numa linha começando com `[E-MAIL DESLIGADO - SOMENTE DESENVOLVIMENTO]`.
 
 ### 3) Front-end (VS Code)
+
+Copie `.env.example` para `.env` na raiz do front-end. Para usar a API local iniciada no passo anterior, configure `VITE_API_URL=http://localhost:8080` nesse arquivo. O exemplo aponta para a API no Render.
+
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 Abra **http://localhost:5173** (essa porta é a que o back-end libera no CORS).
 
-O arquivo `.env` do front já vem com `VITE_API_URL=http://localhost:8080`. Se a API estiver em outro endereço, mude lá e reinicie o `npm run dev`.
+## Deploy no Vercel
+
+Importe o repositório do front-end em **Add New → Project**. Selecione a pasta que contém `package.json`, `package-lock.json` e `vercel.json` como **Root Directory**.
+
+| Campo no Vercel | Valor |
+|---|---|
+| Framework Preset | `Vite` |
+| Root Directory | `.` |
+| Install Command | `npm ci` |
+| Build Command | `npm run build` |
+| Output Directory | `dist` |
+| Node.js Version | `24.x` |
+| Production Branch | `main` |
+
+O `vercel.json` define o framework, os comandos e o diretório de saída. Ele também encaminha as rotas internas ao `index.html`, de onde o React Router carrega a página solicitada. A versão do Node.js fica em **Settings → Build and Deployment**. [Vite no Vercel](https://vercel.com/docs/frameworks/frontend/vite) · [Versões do Node.js no Vercel](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions)
+
+Em **Environment Variables**, cadastre `VITE_API_URL` como **Config**, com o valor `https://backendpet-kz3z.onrender.com` para **Production**. Aplique também a **Preview** se esses deploys devem consumir a API do Render. Se o captcha estiver habilitado no serviço, cadastre a chave pública `VITE_TURNSTILE_SITE_KEY` nos ambientes correspondentes. [Variáveis no Vercel](https://vercel.com/docs/environment-variables)
+
+As variáveis `VITE_*` entram no código entregue ao navegador. Mantenha as credenciais no back-end. Alterações nessas variáveis exigem um novo build. [Variáveis no Vite](https://vite.dev/guide/env-and-mode)
+
+Clique em **Deploy**. Quando o build terminar, copie a origem HTTPS do front-end para configurá-la no Render.
+
+### CORS no Render
+
+1. No painel do Render, abra o serviço do back-end em **Environment** e edite `CORS_ORIGENS`.
+2. Acrescente à lista a origem HTTPS do front-end, conforme exibido em **Settings → Domains** no Vercel. Separe as origens por vírgula e use apenas esquema, domínio e porta quando houver, sem caminho ou barra final. Preserve as origens existentes que ainda estiverem em uso. O exemplo inclui o desenvolvimento local e um domínio de produção fictício.
+
+   ```text
+   http://localhost:5173,https://seu-projeto.vercel.app
+   ```
+
+3. Se usar um domínio personalizado ou um deploy de **Preview**, inclua a origem exata de cada endereço que for acessar a API.
+4. Use **Save and deploy** para aplicar a variável ao serviço existente. Depois do deploy do front-end, abra a página inicial e confirme nas ferramentas de rede do navegador que `/api/publico/config` responde com `Access-Control-Allow-Origin` igual à origem do site. Recarregue `/entrar` para conferir o acesso direto a uma rota interna. [Variáveis no Render](https://render.com/docs/configure-environment-variables)
+
+### Validação local do build
+
+```bash
+npm ci
+npx tsc --noEmit
+npm run build
+npm run preview
+```
+
+No endereço exibido pelo preview, abra a página inicial e recarregue uma rota como `/entrar` ou `/privacidade`. Para consumir a API do Render a partir do preview local, inclua também a origem exibida pelo Vite em `CORS_ORIGENS`, por exemplo `http://localhost:4173`.
 
 ## Novidades desta versão
 - **Cadastro** com CPF (guardado só como hash no servidor) e captcha opcional (`VITE_TURNSTILE_SITE_KEY`).
@@ -33,7 +79,10 @@ O arquivo `.env` do front já vem com `VITE_API_URL=http://localhost:8080`. Se a
 - **Responsável:** botão Recusar (com motivo), foto do item, relatório mensal em PDF, tela Doadores (lista, ficha, bloquear e desbloquear) e prazo mínimo de validade no Perfil da casa.
 - **Chatbot** no canto da tela (aparece sozinho quando `IA_CHAVE` está preenchida no back-end).
 
-## Roteiro de teste
+## Roteiro de teste local
+
+Execute este roteiro com a API local em `VITE_API_URL=http://localhost:8080`.
+
 1. **Responsável:** entre com `RESPONSAVEL_EMAIL`/`RESPONSAVEL_SENHA` → *Casa* (preencha o perfil e a chave Pix) → *Estante* (crie produtos).
 2. **Doador:** abra uma janela anônima → *Cadastrar* → pegue o código no console do IntelliJ → *Conta* → confirme o e-mail → *Estante* → *Quero ajudar*.
 3. Volte à responsável → *Painel* → **Confirmar**. A barra da meta sobe.
